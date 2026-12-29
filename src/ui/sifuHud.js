@@ -1,7 +1,8 @@
 // =========================================================================
 // Sifu 3rd-Person Beat 'Em Up HUD & Move List Renderer
-// Age + Talisman Coins | Health Bar | Throw Crosshair | Target Stagger Bar
+// Age + Talisman Coins | Health & Rage Bars | Throw Crosshair | Target Bar
 // =========================================================================
+import { getRageAbility } from '../config/rage.js';
 
 export const SIFU_MOVE_LIST = [
   { key: 'LMB (SPAM) / J', name: '5-Hit Beat \'Em Up Combo', desc: 'Spam LMB freely! Auto-targets nearby foes through Jab → Cross → Elbow → AoE Roundhouse → AoE Dragon Backfist!' },
@@ -11,6 +12,7 @@ export const SIFU_MOVE_LIST = [
   { key: 'MMB (SCROLL CLICK)', name: 'Throw Crosshair', desc: 'Click MMB to toggle aim reticle (or hold & release to throw). Click LMB to throw your weapon or a stone!' },
   { key: 'F', name: 'Finisher / Ground Punish', desc: 'Execute any glowing staggered enemy to restore +28 HP! (You can also just keep spamming LMB for a heavy KO +10 HP.)' },
   { key: 'E', name: 'Pick Up / Throw Weapon', desc: 'Grab Bo Staffs, Bamboo Bats & Iron Pipes on the field for longer reach and harder hits.' },
+  { key: 'X (RAGE)', name: 'Rage: Aggression', desc: 'Fills when dealing or taking damage. Makes enemy blocks ineffective! Usable anytime (partial drains faster).' },
   { key: 'WASD + MOUSE', name: '360° Move & Camera', desc: 'Click the arena to lock mouse look; Arrow Left/Right also turns the camera.' }
 ];
 
@@ -28,6 +30,10 @@ export function createSifuHUD({ onReturnTitle, onRetrySifu }) {
   const hpBarEl = document.getElementById('sifu-hp-bar');
   const hpTextEl = document.getElementById('sifu-hp-text');
   const weaponChipEl = document.getElementById('sifu-weapon-chip');
+  const rageRowEl = document.getElementById('sifu-rage-row');
+  const rageAbilityNameEl = document.getElementById('sifu-rage-ability-name');
+  const rageBarEl = document.getElementById('sifu-rage-bar');
+  const rageTextEl = document.getElementById('sifu-rage-text');
 
   const targetPanelEl = document.getElementById('sifu-target-panel');
   const targetNameEl = document.getElementById('sifu-target-name');
@@ -93,6 +99,24 @@ export function createSifuHUD({ onReturnTitle, onRetrySifu }) {
     const hpPct = Math.max(0, (p.hp / Math.max(1, p.maxHp)) * 100);
     hpBarEl.style.width = `${hpPct}%`;
     hpTextEl.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+
+    const rageVal = Math.max(0, p.rage || 0);
+    const rageMax = Math.max(1, p.maxRage || 100);
+    const ragePct = Math.max(0, Math.min(100, (rageVal / rageMax) * 100));
+    const rageAbility = getRageAbility(p.rageActive ? p.activeRageAbility : p.selectedRageAbility);
+    if (rageBarEl) rageBarEl.style.width = `${ragePct}%`;
+    if (rageTextEl) {
+      if (p.rageActive) rageTextEl.textContent = p.rageActivatedFull ? 'ACTIVE' : 'FAST!';
+      else rageTextEl.textContent = `${Math.floor(rageVal)}%`;
+    }
+    if (rageAbilityNameEl) rageAbilityNameEl.textContent = `RAGE · ${rageAbility.shortLabel}`;
+    if (rageRowEl) {
+      rageRowEl.classList.toggle('is-empty', !p.rageActive && rageVal <= 0);
+      rageRowEl.classList.toggle('is-partial', !p.rageActive && rageVal > 0 && rageVal < rageMax);
+      rageRowEl.classList.toggle('is-full', !p.rageActive && rageVal >= rageMax);
+      rageRowEl.classList.toggle('is-active-full', !!p.rageActive && !!p.rageActivatedFull);
+      rageRowEl.classList.toggle('is-active-fast', !!p.rageActive && !p.rageActivatedFull);
+    }
 
     if (p.weapon) {
       weaponChipEl.classList.remove('hidden');

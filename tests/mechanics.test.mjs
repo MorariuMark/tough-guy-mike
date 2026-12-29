@@ -4,7 +4,26 @@
 //        biomechanical locomotion, Skill Tree logic, and 5-level campaign data
 // =========================================================================
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
+import {
+  INTRO_COMIC_PANELS,
+  INTRO_PANEL_INTERVAL_MS,
+  computePanelRotation,
+  getIntroComicPages
+} from '../src/config/introComic.js';
+import {
+  DEFAULT_RAGE_ABILITY_ID,
+  RAGE_ABILITIES,
+  RAGE_MAX,
+  computeRageGainOnDeal,
+  computeRageGainOnTaken,
+  getRageAbility,
+  getRageDrainRate,
+  hasRageEffect,
+  listRageAbilities
+} from '../src/config/rage.js';
 import { Fighter } from '../src/gameplay/fighter.js';
 import { CLICK_HIT_COOLDOWN, CLICK_SPAM_THRESHOLD, LANE_MAX_Z, LANE_MIN_Z } from '../src/config/constants.js';
 import {
@@ -2278,6 +2297,196 @@ test('Widened playable lane leaves clean pass-through space outside top and bott
   resolveObstacleCollisions([pBot], [botVan], -10, 10);
   assert.equal(pBot.pos.x, 0, 'Fighter in front of bottom-band van must slide out in Z, not get blocked in X');
   assert.ok(pBot.pos.z >= botVan.z + botVan.halfD + 0.35 && pBot.pos.z <= LANE_MAX_Z);
+});
+
+// 62. Intro comic sequence config, WebP assets, and rotation jitter helper
+test('Intro comic sequence has 7 ordered WebP panels at a 1-second (2x faster) interval', () => {
+  assert.equal(INTRO_PANEL_INTERVAL_MS, 1000, 'Comic panels must auto-display every 1 second (2x faster)');
+  assert.equal(INTRO_COMIC_PANELS.length, 7, 'Intro sequence must include all 7 panels');
+
+  const ids = new Set();
+  const expectedPages = [0, 0, 0, 1, 1, 1, 2];
+  for (let i = 0; i < INTRO_COMIC_PANELS.length; i++) {
+    const panel = INTRO_COMIC_PANELS[i];
+    assert.ok(!ids.has(panel.id), `Duplicate panel id ${panel.id}`);
+    ids.add(panel.id);
+    assert.equal(panel.id, i + 1, 'Panels must be in ascending ID order');
+    assert.equal(panel.page, expectedPages[i], `Panel ${panel.id} page index mismatch`);
+    assert.equal(panel.orderLabel, String(panel.id).padStart(2, '0'), `Panel ${panel.id} orderLabel mismatch`);
+    assert.ok(typeof panel.caption === 'string' && panel.caption.trim().length > 0, `Panel ${panel.id} needs caption`);
+    assert.ok(panel.src.startsWith('/assets/comic/') && panel.src.endsWith('.webp'), `Expected /assets/comic/*.webp, got ${panel.src}`);
+    assert.ok(panel.xPct > 0 && panel.xPct < 100, `Panel ${panel.id} xPct out of range`);
+    assert.ok(panel.yPct > 0 && panel.yPct < 100, `Panel ${panel.id} yPct out of range`);
+    assert.ok(panel.enterFrom === 'left' || panel.enterFrom === 'right', `Invalid enterFrom on panel ${panel.id}`);
+
+    const diskPath = path.join(process.cwd(), 'public', panel.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing WebP asset on disk: ${diskPath}`);
+    const kb = fs.statSync(diskPath).size / 1024;
+    assert.ok(kb > 5 && kb < 120, `Panel ${panel.id} file size ${kb.toFixed(1)} KB outside expected compact range`);
+  }
+  const pages = getIntroComicPages();
+  assert.equal(pages.length, 3, 'Expected 3 sequential comic spreads');
+  assert.deepEqual(pages.map((p) => p.map((x) => x.id)), [[1, 2, 3], [4, 5, 6], [7]]);
+  assert.equal(INTRO_COMIC_PANELS[6].isFinale, true, 'Panel 7 should be marked as the wide finale');
+});
+
+test('computePanelRotation returns bounded organic angles driven by RNG', () => {
+  for (const panel of INTRO_COMIC_PANELS) {
+    const low = computePanelRotation(panel, () => 0);
+    const mid = computePanelRotation(panel, () => 0.5);
+    const high = computePanelRotation(panel, () => 1);
+    assert.ok(low >= -5.5 && low <= 5.5, `Panel ${panel.id} low angle out of bounds: ${low}`);
+    assert.ok(mid >= -5.5 && mid <= 5.5, `Panel ${panel.id} mid angle out of bounds: ${mid}`);
+    assert.ok(high >= -5.5 && high <= 5.5, `Panel ${panel.id} high angle out of bounds: ${high}`);
+    assert.ok(low < mid && mid < high, `Panel ${panel.id} rotation must vary with RNG`);
+  }
+  const extremeLow = computePanelRotation({ baseRotation: -5, jitterDeg: 4 }, () => 0);
+  const extremeHigh = computePanelRotation({ baseRotation: 5, jitterDeg: 4 }, () => 1);
+  assert.equal(extremeLow, -5.5);
+  assert.equal(extremeHigh, 5.5);
+});
+
+// 63. Rage Meter & Extensible Special Abilities (Aggression)
+test('Rage config registry defines Aggression and faster partial drain rate', () => {
+  assert.equal(DEFAULT_RAGE_ABILITY_ID, 'aggression');
+  assert.ok(RAGE_ABILITIES.aggression.effects.ignoreEnemyBlock === true);
+  assert.equal(getRageAbility('aggression').id, 'aggression');
+  assert.equal(getRageAbility('unknown_future').id, 'aggression');
+  assert.ok(listRageAbilities().length >= 1);
+
+  const fullRate = getRageDrainRate('aggression', true);
+  const partialRate = getRageDrainRate('aggression', false);
+  assert.ok(Math.abs(fullRate - RAGE_MAX / RAGE_ABILITIES.aggression.fullDurationSec) < 1e-6);
+  assert.ok(
+    Math.abs(partialRate - fullRate * RAGE_ABILITIES.aggression.partialDrainMultiplier) < 1e-6,
+    'Partial activation must drain faster by partialDrainMultiplier'
+  );
+  assert.ok(computeRageGainOnDeal(20) > computeRageGainOnDeal(20, { blocked: true }));
+  assert.ok(computeRageGainOnTaken(20) > computeRageGainOnTaken(20, { blocked: true }));
+});
+
+test('Rage fills on dealing and taking damage, locks gain while active, and drains faster when partial', () => {
+  const p = new Fighter({ name: 'MIKE', isPlayer: true, hp: 150, rig: createMockRig(), x: 0, z: 0 });
+  const e = new Fighter({ name: 'BRAWLER', isPlayer: false, hp: 200, rig: createMockRig(), x: 1.0, z: 0 });
+
+  assert.equal(p.rage, 0);
+  assert.equal(p.activateRage(), false, 'Cannot activate with empty rage bar');
+
+  // Dealing damage fills rage
+  e.takeDamage(18, p, MOVES.JAB);
+  const afterDeal = p.rage;
+  assert.ok(afterDeal > 0, 'Dealing damage must fill player rage');
+
+  // Taking melee damage fills rage
+  p.takeDamage(15, e, MOVES.JAB);
+  const afterTake = p.rage;
+  assert.ok(afterTake > afterDeal, 'Taking damage must fill player rage');
+
+  // Taking hazard damage fills rage
+  p.invulnTimer = 0;
+  p.state = 'IDLE';
+  p.takeHazardDamage({ damage: 10, dirX: 1, knockback: 0, launchY: 0, heavy: false });
+  assert.ok(p.rage > afterTake, 'Taking hazard damage must fill player rage');
+
+  // Partial activation works and drains faster than full activation
+  p.rage = 50;
+  assert.equal(p.activateRage(), true, 'Must allow activating rage before bar is full');
+  assert.equal(p.rageActive, true);
+  assert.equal(p.rageActivatedFull, false);
+  assert.equal(hasRageEffect(p, 'ignoreEnemyBlock'), true);
+  const partialRate = p.rageDrainRate;
+
+  // Dealing damage while active does NOT refill rage
+  const rageBeforeHit = p.rage;
+  e.takeDamage(15, p, MOVES.JAB);
+  assert.equal(p.rage, rageBeforeHit, 'Rage must not gain while actively draining');
+
+  // Drain to 0 and auto-deactivate
+  p.update(2.0, -20, 20);
+  assert.equal(p.rage, 0);
+  assert.equal(p.rageActive, false);
+  assert.equal(p.activeRageAbility, null);
+
+  // Full activation drains slower than partial
+  p.rage = p.maxRage;
+  assert.equal(p.activateRage(), true);
+  assert.equal(p.rageActivatedFull, true);
+  assert.ok(p.rageDrainRate < partialRate, 'Full activation must drain slower than partial activation');
+  p.update(2.0, -20, 20);
+  assert.ok(p.rageActive && p.rage > 50, 'Full rage must still be active after 2s');
+});
+
+test('Aggression pierces regular block, Welder shield, and Ronin counter stance in Campaign', () => {
+  const p = new Fighter({ name: 'MIKE', isPlayer: true, hp: 150, rig: createMockRig(), x: 0, z: 0 });
+
+  // 1. Regular blocking enemy
+  const blocker = new Fighter({ name: 'BRAWLER', isPlayer: false, hp: 100, rig: createMockRig(), x: 1.0, z: 0 });
+  blocker.state = 'BLOCK';
+  blocker.takeDamage(20, p, MOVES.JAB);
+  assert.equal(blocker.hp, 98, 'Without Aggression, regular block reduces damage to 10% chip');
+
+  p.rage = 100;
+  assert.equal(p.activateRage(), true);
+  blocker.state = 'BLOCK';
+  blocker.takeDamage(20, p, MOVES.JAB);
+  assert.equal(blocker.hp, 78, 'With Aggression, light strike must pierce regular block for full damage');
+  assert.equal(blocker.state, 'HITSTUN');
+
+  // 2. Welder shielded enemy
+  const shielder = new Fighter({ name: 'WELDER', isPlayer: false, hp: 100, hasShield: true, rig: createMockRig(), x: 1.0, z: 0 });
+  p.deactivateRage();
+  shielder.state = 'BLOCK';
+  shielder.takeDamage(20, p, MOVES.JAB);
+  assert.equal(shielder.hp, 100, 'Without Aggression, Welder shield blocks light strikes with 0 chip');
+
+  p.rage = 100;
+  p.activateRage();
+  shielder.state = 'BLOCK';
+  shielder.takeDamage(20, p, MOVES.JAB);
+  assert.equal(shielder.hp, 80, 'With Aggression, light strike must pierce Welder shield for full damage');
+  assert.equal(shielder.state, 'HITSTUN');
+
+  // 3. Ronin counter-parry stance
+  const ronin = new Fighter({ name: 'RONIN', isPlayer: false, hp: 100, rig: createMockRig(), x: 1.0, z: 0 });
+  ronin.facing = -1;
+  p.deactivateRage();
+  ronin.counterStanceTimer = 1.0;
+  ronin.takeDamage(20, p, MOVES.JAB);
+  assert.equal(ronin.hp, 100, 'Without Aggression, Ronin counter stance deflects frontal light hit');
+
+  p.rage = 100;
+  p.activateRage();
+  ronin.state = 'IDLE';
+  ronin.counterStanceTimer = 1.0;
+  ronin.takeDamage(20, p, MOVES.JAB);
+  assert.equal(ronin.hp, 80, 'With Aggression, light strike must pierce Ronin counter stance');
+  assert.equal(ronin.counterStanceTimer, 0);
+});
+
+test('Aggression pierces blocking enemy and rage fills in Sifu 3D combat', () => {
+  const p = new Fighter({ name: 'MIKE', isPlayer: true, hp: 160, rig: createMockRig(), mode3D: true, x: 0, z: 0 });
+  const e = new Fighter({ name: 'DISCIPLE', isPlayer: false, hp: 100, rig: createMockRig(), mode3D: true, x: 0, z: 1.2 });
+
+  const lightStrike = { name: 'JAB', attackHeight: 'high', damage: 18, structureDamage: 14, heavy: false, knockback: 2.0 };
+  e.state = 'BLOCK';
+  const r1 = resolveSifuHit({ target: e, attacker: p, move: lightStrike, amount: 18 });
+  assert.equal(r1.outcome, 'block');
+  assert.equal(e.hp, 100);
+  assert.ok(p.rage > 0, 'Blocked hit in Sifu mode must still grant a small amount of rage');
+
+  p.rage = 60;
+  assert.equal(p.activateRage(), true);
+  e.state = 'BLOCK';
+  const r2 = resolveSifuHit({ target: e, attacker: p, move: lightStrike, amount: 18 });
+  assert.equal(r2.outcome, 'hit', 'Aggression must bypass enemy block in Sifu mode');
+  assert.equal(e.hp, 82);
+  assert.equal(e.state, 'HITSTUN');
+
+  // Taking damage in Sifu mode fills rage once inactive
+  p.deactivateRage();
+  const before = p.rage;
+  resolveSifuHit({ target: p, attacker: e, move: lightStrike, amount: 14 });
+  assert.ok(p.rage > before, 'Taking damage in Sifu mode must fill player rage');
 });
 
 console.log(`\nAll ${passed} tests passed!`);

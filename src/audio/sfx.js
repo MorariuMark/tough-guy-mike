@@ -244,5 +244,33 @@ export const sfx = {
   steamBurst: () => {
     playNoise(0.28, 0.22, 2600);
     playTone(340, 95, 0.24, 'triangle', 0.14);
+  },
+  rageReady: () => {
+    playTone(440, 660, 0.12, 'sawtooth', 0.12);
+    setTimeout(() => playTone(660, 990, 0.18, 'triangle', 0.14), 75);
+  },
+  rageActivate: (wasFull = true) => {
+    playNoise(wasFull ? 0.26 : 0.16, wasFull ? 0.24 : 0.16, 1500);
+    playTone(130, wasFull ? 390 : 290, wasFull ? 0.28 : 0.18, 'sawtooth', wasFull ? 0.2 : 0.15);
+    if (wasFull) {
+      setTimeout(() => {
+        playTone(260, 520, 0.22, 'sawtooth', 0.16);
+        playTone(520, 780, 0.24, 'triangle', 0.12);
+      }, 65);
+    }
+  },
+  comicPanel: (index = 0, isFinale = false) => {
+    if (isFinale) {
+      playNoise(0.24, 0.22, 1100);
+      playTone(135, 42, 0.28, 'sawtooth', 0.2);
+      setTimeout(() => {
+        playTone(220, 330, 0.16, 'triangle', 0.11);
+        playTone(330, 440, 0.22, 'sawtooth', 0.08);
+      }, 65);
+    } else {
+      const pitchShift = 1 + Math.min(6, Math.max(0, index)) * 0.04;
+      playNoise(0.11, 0.1, 2100);
+      playTone(165 * pitchShift, 68, 0.11, 'triangle', 0.11);
+    }
   }
 };

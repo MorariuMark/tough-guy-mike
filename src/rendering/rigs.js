@@ -252,6 +252,7 @@ export function createStickRig(palette, scale = 1.0) {
         if (mode === 'hit') m.emissive.setHex(0xffffff);
         else if (mode === 'invuln') m.emissive.setHex(0x0088aa);
         else if (mode === 'guardbreak') m.emissive.setHex(0xff5500);
+        else if (mode === 'rage') m.emissive.setHex(0xb81d0a);
         else m.emissive.setHex(0x000000);
       }
     },
@@ -1013,6 +1014,8 @@ export function createTracksuitFighterRig(scale = 1.0) {
         else if (mode === 'charge') m.emissive.setHex(0x2d6a8a);
         else if (mode === 'chargeMax') m.emissive.setHex(0x8a3855);
         else if (mode === 'poison') m.emissive.setHex(0x44cc22);
+        else if (mode === 'rage') m.emissive.setHex(0xb81d0a);
+        else if (mode === 'rageSoft') m.emissive.setHex(0x520c05);
         else m.emissive.setHex(0x000000);
       }
     },

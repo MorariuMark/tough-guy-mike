@@ -17,6 +17,7 @@ export function createInputManager({
   onToggleUpgrades,
   onDefeatConfirm,
   onStoryConfirm,
+  onIntroComicSkip,
   sfx,
   vfx,
   swipeTrail
@@ -28,7 +29,7 @@ export function createInputManager({
   let activeSwipe = null;
 
   function isUiTarget(el) {
-    return !!(el && el.closest && el.closest('button, .overlay-screen, .hud-center, #touch-controls'));
+    return !!(el && el.closest && el.closest('button, .overlay-screen, .hud-center, .hud-hotbar, .hud-player-cluster, .hud-controls-bar, #touch-controls'));
   }
 
   function clearInputs() {
@@ -193,6 +194,12 @@ export function createInputManager({
     const player = getPlayer();
     if (!player) return;
     if (['HITSTUN', 'LAUNCHED', 'KNOCKDOWN', 'GETUP', 'DEAD'].includes(player.state)) return;
+
+    // Rage ability activation (usable anytime there is rage in the bar, even mid-combo or mid-evade)
+    if (code === 'KeyX') {
+      player.activateRage();
+      return;
+    }
 
     // Chain into Rolldown Kick or Meteor Dive during a Roll, Backflip, or Frontflip
     if (player.state === 'ROLL' || player.state === 'BACKFLIP' || player.state === 'FRONTFLIP') {
@@ -412,6 +419,10 @@ export function createInputManager({
         onToggleUpgrades?.();
         return;
       }
+    }
+    if (state === 'INTRO_COMIC' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') && !e.repeat) {
+      onIntroComicSkip?.();
+      return;
     }
     if (state === 'STORY' && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
       onStoryConfirm?.();

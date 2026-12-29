@@ -20,6 +20,15 @@ import { BLOCK_POSE, GUARD_POSE, MOVES } from '../config/moves.js';
 import { SIFU_ARENA_RADIUS, SIFU_MOVES, SIFU_POSES } from '../config/sifuConfig.js';
 import { computeSkillModifiers, isMoveUnlocked } from '../config/skillTree.js';
 import {
+  DEFAULT_RAGE_ABILITY_ID,
+  RAGE_MAX,
+  computeRageGainOnDeal,
+  computeRageGainOnTaken,
+  getRageAbility,
+  getRageDrainRate,
+  hasRageEffect
+} from '../config/rage.js';
+import {
   applyPoseToRig,
   computeLocomotionPose,
   lerpPose,
@@ -61,6 +70,13 @@ export class Fighter {
     this.scale = scale;
     this.chi = 0;
     this.maxChi = 100;
+    this.rage = 0;
+    this.maxRage = RAGE_MAX;
+    this.selectedRageAbility = DEFAULT_RAGE_ABILITY_ID;
+    this.activeRageAbility = null;
+    this.rageActive = false;
+    this.rageActivatedFull = false;
+    this.rageDrainRate = 0;
     this.ctx = ctx;
 
     // 3rd-Person Sifu Mode properties (unused when mode3D === false)
@@ -291,6 +307,92 @@ export class Fighter {
     if (!this.isPlayer) return;
     const scaled = amount * (this.skillMods.chiGainMult || 1.0);
     this.chi = Math.min(this.maxChi, this.chi + scaled);
+  }
+
+  selectRageAbility(abilityId) {
+    this.selectedRageAbility = getRageAbility(abilityId).id;
+    return this.selectedRageAbility;
+  }
+
+  hasRageEffect(effectKey) {
+    return hasRageEffect(this, effectKey);
+  }
+
+  gainRage(amount) {
+    if (!this.isPlayer || this.state === 'DEAD' || this.rageActive || !(amount > 0)) return;
+    const prev = this.rage;
+    this.rage = Math.min(this.maxRage, this.rage + amount);
+    if (prev < this.maxRage && this.rage >= this.maxRage) {
+      this.ctx?.sfx?.rageReady?.();
+      this.ctx?.vfx?.showFloatingCallout?.(
+        this.pos.clone().add(new THREE.Vector3(0, 2.55, 0)),
+        'RAGE MAX! [X]',
+        '#ff5a1f'
+      );
+    }
+  }
+
+  canActivateRage() {
+    if (!this.isPlayer || this.state === 'DEAD' || this.rageActive) return false;
+    const ability = getRageAbility(this.selectedRageAbility);
+    return this.rage >= ability.minActivationRage;
+  }
+
+  activateRage(abilityId = this.selectedRageAbility) {
+    if (!this.isPlayer || this.state === 'DEAD' || this.rageActive) return false;
+    const ability = getRageAbility(abilityId);
+    if (this.rage < ability.minActivationRage) {
+      this.ctx?.sfx?.locked?.();
+      this.ctx?.vfx?.showFloatingCallout?.(
+        this.pos.clone().add(new THREE.Vector3(0, 2.25, 0)),
+        'NO RAGE!',
+        '#ff5a36'
+      );
+      return false;
+    }
+
+    const wasFull = this.rage >= this.maxRage;
+    this.selectedRageAbility = ability.id;
+    this.activeRageAbility = ability.id;
+    this.rageActive = true;
+    this.rageActivatedFull = wasFull;
+    this.rageDrainRate = getRageDrainRate(ability.id, wasFull);
+
+    this.ctx?.sfx?.rageActivate?.(wasFull);
+    this.ctx?.addCameraShake?.(wasFull ? 0.28 : 0.16);
+    this.ctx?.vfx?.spawnShockwave?.(
+      this.pos.clone().add(new THREE.Vector3(0, 0.3, 0)),
+      ability.hex,
+      wasFull ? 4.4 : 2.8
+    );
+    this.ctx?.vfx?.spawnSparks?.(
+      this.pos.clone().add(new THREE.Vector3(0, 1.15, 0)),
+      ability.hex,
+      wasFull ? 24 : 14,
+      wasFull ? 9.0 : 6.8
+    );
+    this.ctx?.vfx?.spawnScreenFlash?.(
+      wasFull ? 'rgba(255, 59, 32, 0.28)' : 'rgba(255, 90, 32, 0.16)',
+      wasFull ? 140 : 90
+    );
+    this.ctx?.vfx?.showFloatingCallout?.(
+      this.pos.clone().add(new THREE.Vector3(0, 2.55, 0)),
+      wasFull ? `${ability.name}!` : `${ability.name}! (FAST DRAIN)`,
+      wasFull ? ability.accentColor : '#ff7a45'
+    );
+    this.ctx?.onMoveCallout?.(
+      wasFull
+        ? `RAGE: ${ability.name}! BLOCKS PIERCED`
+        : `RAGE: ${ability.name}! (PARTIAL · FAST DRAIN)`
+    );
+    return true;
+  }
+
+  deactivateRage() {
+    this.rageActive = false;
+    this.activeRageAbility = null;
+    this.rageActivatedFull = false;
+    this.rageDrainRate = 0;
   }
 
   startBackflip(dir = -this.facing) {
@@ -587,6 +689,7 @@ export class Fighter {
     const diff = this.ctx?.getLevelDifficulty?.() || { dmgMult: 1.0 };
     const counterDmg = Math.max(8, Math.round(14 * diff.dmgMult));
     attacker.hp = Math.max(0, attacker.hp - counterDmg);
+    attacker.gainRage?.(computeRageGainOnTaken(counterDmg, { blocked: false }));
     attacker.flashTimer = 0.18;
     attacker.flashOverride = 'hit';
 
@@ -774,29 +877,42 @@ export class Fighter {
     }
 
     // Block, Guard Break, Counter-Parry Stance & Perfect Parry
+    const ignoreEnemyBlock = !this.isPlayer && attacker?.isPlayer && attacker.hasRageEffect('ignoreEnemyBlock');
+
     // Ronin Counter-Parry Stance (deflects frontal light attacks and retaliates with COUNTER_SLASH)
     if (!this.isPlayer && this.counterStanceTimer > 0) {
-      const attackerDir = attacker ? Math.sign(attacker.pos.x - this.pos.x || this.facing) : this.facing;
-      const fromFront = attackerDir === this.facing;
-      const isLightBlockable = !move?.heavy && !(move?.launchY > 2.2) && !move?.unblockable;
-      this.counterStanceTimer = 0;
-      if (fromFront && isLightBlockable) {
-        this.ctx?.sfx?.parry?.();
-        this.ctx?.vfx?.spawnSparks?.(sparkPos, 0xffd166, 16, 7.6);
+      if (ignoreEnemyBlock) {
+        this.counterStanceTimer = 0;
+        this.ctx?.sfx?.guardBreak?.();
+        this.ctx?.vfx?.spawnSparks?.(sparkPos, 0xff3b20, 16, 8.2);
         this.ctx?.vfx?.showFloatingCallout?.(
           this.pos.clone().add(new THREE.Vector3(0, 2.3, 0)),
-          'DEFLECTED!',
-          '#ffd166'
+          'BLOCK PIERCED!',
+          '#ff3b20'
         );
-        if (attacker) this.facing = attacker.pos.x >= this.pos.x ? 1 : -1;
-        this.startMove('COUNTER_SLASH');
-        return;
+      } else {
+        const attackerDir = attacker ? Math.sign(attacker.pos.x - this.pos.x || this.facing) : this.facing;
+        const fromFront = attackerDir === this.facing;
+        const isLightBlockable = !move?.heavy && !(move?.launchY > 2.2) && !move?.unblockable;
+        this.counterStanceTimer = 0;
+        if (fromFront && isLightBlockable) {
+          this.ctx?.sfx?.parry?.();
+          this.ctx?.vfx?.spawnSparks?.(sparkPos, 0xffd166, 16, 7.6);
+          this.ctx?.vfx?.showFloatingCallout?.(
+            this.pos.clone().add(new THREE.Vector3(0, 2.3, 0)),
+            'DEFLECTED!',
+            '#ffd166'
+          );
+          if (attacker) this.facing = attacker.pos.x >= this.pos.x ? 1 : -1;
+          this.startMove('COUNTER_SLASH');
+          return;
+        }
+        this.ctx?.vfx?.showFloatingCallout?.(
+          this.pos.clone().add(new THREE.Vector3(0, 2.25, 0)),
+          'STANCE BROKEN!',
+          '#ff9f1c'
+        );
       }
-      this.ctx?.vfx?.showFloatingCallout?.(
-        this.pos.clone().add(new THREE.Vector3(0, 2.25, 0)),
-        'STANCE BROKEN!',
-        '#ff9f1c'
-      );
     }
 
     if (this.state === 'AVOID_HIGH') {
@@ -849,7 +965,15 @@ export class Fighter {
       return;
     }
 
-    if (this.state === 'BLOCK') {
+    if (this.state === 'BLOCK' && ignoreEnemyBlock) {
+      this.ctx?.sfx?.guardBreak?.();
+      this.ctx?.vfx?.spawnSparks?.(sparkPos, 0xff3b20, 16, 8.2);
+      this.ctx?.vfx?.showFloatingCallout?.(
+        this.pos.clone().add(new THREE.Vector3(0, 2.25, 0)),
+        'BLOCK PIERCED!',
+        '#ff3b20'
+      );
+    } else if (this.state === 'BLOCK') {
       // Welder Hatch Shield: blocks light strikes cleanly with 0 chip, shatters on heavy/launchers/charged swipes
       if (!this.isPlayer && this.hasShield) {
         const breaksShield = !!(
@@ -876,8 +1000,14 @@ export class Fighter {
           );
           const shieldDmg = Math.round(scaledAmount * 0.7 * (attacker?.skillMods?.shieldDmgMult || 1.0));
           this.hp = Math.max(0, this.hp - shieldDmg);
+          if (attacker?.isPlayer) {
+            attacker.gainRage(computeRageGainOnDeal(shieldDmg, { heavy: !!move?.heavy, blocked: false }));
+          }
           if (this.hp <= 0) this.die(attacker);
           return;
+        }
+        if (attacker?.isPlayer) {
+          attacker.gainRage(computeRageGainOnDeal(scaledAmount, { heavy: !!move?.heavy, blocked: true }));
         }
         this.vel.x = (attacker?.facing || 1) * ((move?.knockback || 2.0) * 0.2);
         this.ctx?.sfx?.block?.();
@@ -907,7 +1037,9 @@ export class Fighter {
           '#ff5c38'
         );
         // Apply 65% damage through the broken guard
-        this.hp = Math.max(0, this.hp - Math.round(scaledAmount * 0.65));
+        const guardBreakDmg = Math.round(scaledAmount * 0.65);
+        this.hp = Math.max(0, this.hp - guardBreakDmg);
+        attacker.gainRage(computeRageGainOnDeal(guardBreakDmg, { heavy: true, blocked: false }));
         if (this.hp <= 0) this.die(attacker);
         return;
       }
@@ -963,6 +1095,11 @@ export class Fighter {
       }
       const chip = Math.max(1, Math.round(scaledAmount * 0.1));
       this.hp = Math.max(0, this.hp - chip);
+      if (this.isPlayer) {
+        this.gainRage(computeRageGainOnTaken(chip, { blocked: true }));
+      } else if (attacker?.isPlayer) {
+        attacker.gainRage(computeRageGainOnDeal(scaledAmount, { heavy: !!move?.heavy, blocked: true }));
+      }
       this.vel.x = attacker.facing * (move.knockback * 0.35);
       this.ctx?.sfx?.block();
       this.ctx?.vfx?.spawnSparks(sparkPos, 0xffffff, 8, 4.5);
@@ -1006,6 +1143,11 @@ export class Fighter {
 
     // Direct hit
     this.hp = Math.max(0, this.hp - scaledAmount);
+    if (!this.isPlayer && attacker?.isPlayer) {
+      attacker.gainRage(computeRageGainOnDeal(scaledAmount, { heavy: !!move?.heavy, blocked: false }));
+    } else if (this.isPlayer) {
+      this.gainRage(computeRageGainOnTaken(scaledAmount, { blocked: false }));
+    }
     this.flashTimer = 0.12;
     this.flashOverride = 'hit';
     this.currentMove = null;
@@ -1294,6 +1436,9 @@ export class Fighter {
     if (this.state === 'BLOCK' && !unblockable) {
       const chip = Math.max(1, Math.round(damage * 0.4));
       this.hp = Math.max(0, this.hp - chip);
+      if (this.isPlayer) {
+        this.gainRage(computeRageGainOnTaken(chip, { blocked: true }));
+      }
       this.vel.x = kbDir * (knockback * 0.35);
       this.ctx?.sfx?.block?.();
       this.ctx?.vfx?.spawnSparks?.(sparkPos, 0xffffff, 8, 4.5);
@@ -1313,6 +1458,9 @@ export class Fighter {
       ? Math.max(1, Math.round(damage * (this.skillMods.dmgTakenMult || 1.0)))
       : damage;
     this.hp = Math.max(0, this.hp - mitigatedDamage);
+    if (this.isPlayer) {
+      this.gainRage(computeRageGainOnTaken(mitigatedDamage, { blocked: false }));
+    }
     this.flashTimer = 0.16;
     this.flashOverride = 'hit';
     this.currentMove = null;
@@ -1458,12 +1606,32 @@ export class Fighter {
     if (this.abilityCooldown > 0) this.abilityCooldown -= dt;
     if (this.counterStanceTimer > 0) this.counterStanceTimer = Math.max(0, this.counterStanceTimer - dt);
     if (this.slipTimer > 0) this.slipTimer = Math.max(0, this.slipTimer - dt);
+    if (this.rageActive) {
+      if (this.state === 'DEAD') {
+        this.deactivateRage();
+      } else {
+        this.rage = Math.max(0, this.rage - this.rageDrainRate * dt);
+        if (this.ctx?.vfx && Math.random() < (this.rageActivatedFull ? 0.42 : 0.62)) {
+          const ab = getRageAbility(this.activeRageAbility);
+          this.ctx.vfx.spawnTrailNode(
+            this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 1.1, (Math.random() - 0.5) * 0.4)),
+            this.rageActivatedFull ? ab.hex : 0xff7a22
+          );
+        }
+        if (this.rage <= 0) {
+          this.deactivateRage();
+        }
+      }
+    }
     if (this.poisonTimer > 0 && this.state !== 'DEAD') {
       this.poisonTimer = Math.max(0, this.poisonTimer - dt);
       this.poisonTickTimer -= dt;
       if (this.poisonTickTimer <= 0) {
         this.poisonTickTimer = 1.0;
         this.hp = Math.max(0, this.hp - this.poisonTickDmg);
+        if (this.isPlayer) {
+          this.gainRage(computeRageGainOnTaken(this.poisonTickDmg, { blocked: true }));
+        }
         this.flashTimer = Math.max(this.flashTimer, 0.1);
         this.flashOverride = 'poison';
         this.ctx?.vfx?.showFloatingCallout?.(
@@ -1537,6 +1705,9 @@ export class Fighter {
       this.rig.setFlash('secondwind');
     } else if (this.isPlayer && this.invulnTimer > 0 && Math.floor(this.animTime * 22) % 2 === 0) {
       this.rig.setFlash('invuln');
+    } else if (this.isPlayer && this.rageActive) {
+      const pulseHz = this.rageActivatedFull ? 10 : 18;
+      this.rig.setFlash(Math.floor(this.animTime * pulseHz) % 2 === 0 ? 'rage' : 'rageSoft');
     } else {
       this.rig.setFlash('none');
     }

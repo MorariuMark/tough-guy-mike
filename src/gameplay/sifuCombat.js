@@ -16,6 +16,7 @@ import {
   SIFU_TIMING,
   SIFU_WAVES
 } from '../config/sifuConfig.js';
+import { computeRageGainOnDeal, computeRageGainOnTaken } from '../config/rage.js';
 import { createTracksuitFighterRig } from '../rendering/rigs.js';
 import { createEnemyRig } from '../rendering/enemyRigs.js';
 import { Fighter } from './fighter.js';
@@ -148,8 +149,18 @@ export function resolveSifuHit({
     return { outcome: 'block' };
   }
 
-  // Enemy Block (shattered automatically by heavy / unblockable LMB combo finishers #4 & #5!)
-  if (!target.isPlayer && target.state === 'BLOCK' && !move?.unblockable && !move?.heavy) {
+  // Enemy Block (shattered automatically by heavy / unblockable LMB combo finishers #4 & #5, or Aggression Rage!)
+  const ignoreEnemyBlock = !target.isPlayer && attacker?.isPlayer && attacker.hasRageEffect?.('ignoreEnemyBlock');
+  if (!target.isPlayer && target.state === 'BLOCK' && ignoreEnemyBlock) {
+    target.ctx?.sfx?.structureBreak?.();
+    target.ctx?.vfx?.spawnSparks?.(sparkPos, 0xff3b20, 16, 8.2);
+    target.ctx?.vfx?.showFloatingCallout?.(
+      target.pos.clone().add(new THREE.Vector3(0, 2.4, 0)),
+      'BLOCK PIERCED!',
+      '#ff3b20'
+    );
+  } else if (!target.isPlayer && target.state === 'BLOCK' && !move?.unblockable && !move?.heavy) {
+    attacker?.gainRage?.(computeRageGainOnDeal(amount, { heavy: !!move?.heavy, blocked: true }));
     const blockStruct = move?.blockStructureDamage || 16;
     target.structure = Math.min(target.maxStructure, target.structure + blockStruct);
     target.structureRecoverTimer = SIFU_TIMING.structureRecoverDelay;
@@ -201,6 +212,11 @@ export function resolveSifuHit({
   const structDmg = Math.round((move?.structureDamage || 16) * wepStructMult);
 
   target.hp = Math.max(0, target.hp - dmg);
+  if (!target.isPlayer && attacker?.isPlayer) {
+    attacker.gainRage?.(computeRageGainOnDeal(dmg, { heavy: !!move?.heavy, blocked: false }));
+  } else if (target.isPlayer) {
+    target.gainRage?.(computeRageGainOnTaken(dmg, { blocked: false }));
+  }
   if (!target.isPlayer) {
     target.structure = Math.min(target.maxStructure, target.structure + structDmg);
     target.structureRecoverTimer = SIFU_TIMING.structureRecoverDelay;
@@ -1487,6 +1503,7 @@ export function createSifuModeController({
     if (e.code === 'KeyF') { triggerTakedown(); return; }
     if (e.code === 'KeyR' || e.code === 'KeyV') { triggerShove(); return; }
     if (e.code === 'KeyE') { triggerWeaponAction(); return; }
+    if (e.code === 'KeyX') { player?.activateRage?.(); return; }
     if (e.code === 'Tab') { toggleLockOn(); return; }
 
     // Keyboard attack fallbacks (J = Light flow, K = Heavy / Sweep mix-up)

@@ -23,6 +23,7 @@ import { createSifuModeController } from './gameplay/sifuCombat.js';
 import { createHUD } from './ui/hud.js';
 import { createSifuHUD } from './ui/sifuHud.js';
 import { createStoryModal } from './ui/storyModal.js';
+import { createIntroComic } from './ui/introComic.js';
 import { createSkillTreeUI } from './ui/skillTreeUI.js';
 import { createUpgradesUI } from './ui/upgradesUI.js';
 import { XP_REWARDS, awardXp, computeComboXpBonus, computeDefeatAttemptXp, createProgressionState, getXpToNextLevel } from './config/progression.js';
@@ -43,8 +44,36 @@ const openFieldStage = createOpenFieldStage(scene);
 const sifuCamera = createSifuCamera(camera);
 const vfx = createVFXManager(scene, camera, floatingLayer);
 const swipeTrail = createSwipeTrailRenderer(swipeCanvas);
-const hud = createHUD();
+const hud = createHUD({
+  onTriggerMove: (moveKey) => {
+    if (gameMode !== 'CAMPAIGN' || gameState !== 'PLAYING' || !player) return;
+    ensureAudio();
+    if (['HITSTUN', 'LAUNCHED', 'KNOCKDOWN', 'GETUP', 'DEAD'].includes(player.state)) return;
+    let resolvedKey = moveKey;
+    if (moveKey === 'PALM_SHOVE' || moveKey === 'SHOULDER_THROW') {
+      if (!player.isGrounded() && player.unlockedSkills?.has('seismic_slam')) {
+        resolvedKey = 'SEISMIC_SLAM';
+      } else if (player.unlockedSkills?.has('shoulder_throw')) {
+        resolvedKey = 'SHOULDER_THROW';
+      } else {
+        resolvedKey = 'PALM_SHOVE';
+      }
+    }
+    player.startMove(resolvedKey);
+  },
+  onActivateRage: () => {
+    if (gameMode === 'CAMPAIGN' && gameState === 'PLAYING' && player) {
+      ensureAudio();
+      player.activateRage();
+    }
+  },
+  onOpenSkills: () => {
+    ensureAudio();
+    toggleSkillTreeMenu();
+  }
+});
 const storyModal = createStoryModal();
+const introComic = createIntroComic({ sfx });
 const skillTreeUI = createSkillTreeUI({ sfx });
 const upgradesUI = createUpgradesUI({ sfx });
 
@@ -256,6 +285,7 @@ const input = createInputManager({
   onToggleUpgrades: () => toggleUpgradesMenu(),
   onDefeatConfirm: () => retryCurrentLevel(),
   onStoryConfirm: () => storyModal.triggerContinue(),
+  onIntroComicSkip: () => introComic.skip(),
   sfx,
   vfx,
   swipeTrail
@@ -578,7 +608,7 @@ const STAGE_SELECT_STARTER_SKILLS = [
   'chi_wave'
 ];
 
-function startCampaignAtLevel(startIdx = 0) {
+function startCampaignAtLevel(startIdx = 0, { playIntro = false } = {}) {
   const clampedIdx = Math.max(0, Math.min(LEVELS.length - 1, startIdx));
   activateCampaignStageVisuals();
   score = 0;
@@ -599,11 +629,20 @@ function startCampaignAtLevel(startIdx = 0) {
     }
   }
   hideAllOverlays();
-  beginLevelWithStory(clampedIdx);
+  if (playIntro && clampedIdx === 0) {
+    setupLevelEntities(0, true);
+    gameState = 'INTRO_COMIC';
+    hud.update(getHudState());
+    introComic.play({
+      onComplete: () => beginLevelWithStory(0)
+    });
+  } else {
+    beginLevelWithStory(clampedIdx);
+  }
 }
 
 function startNewCampaign() {
-  startCampaignAtLevel(0);
+  startCampaignAtLevel(0, { playIntro: true });
 }
 
 function startSifuArenaMode() {
@@ -647,6 +686,7 @@ function hideAllOverlays() {
   document.getElementById('movelist-modal').classList.add('hidden');
   sifuHud.hideSummary();
   storyModal.hide();
+  introComic.hide();
   skillTreeUI.hide();
   upgradesUI.hide();
 }
@@ -964,10 +1004,15 @@ document.getElementById('btn-defeat-upgrades')?.addEventListener('click', () => 
   openUpgradesMenu(false);
 });
 document.getElementById('btn-retry-level').addEventListener('click', () => { ensureAudio(); retryCurrentLevel(); });
-document.getElementById('btn-restart-campaign').addEventListener('click', () => { ensureAudio(); startNewCampaign(); });
 document.getElementById('btn-play-again').addEventListener('click', () => { ensureAudio(); startNewCampaign(); });
 document.getElementById('btn-open-skills')?.addEventListener('click', () => { ensureAudio(); toggleSkillTreeMenu(); });
 document.getElementById('btn-open-upgrades')?.addEventListener('click', () => { ensureAudio(); toggleUpgradesMenu(); });
+document.getElementById('btn-rage-activate')?.addEventListener('click', () => {
+  if (gameMode === 'CAMPAIGN' && gameState === 'PLAYING' && player) {
+    ensureAudio();
+    player.activateRage();
+  }
+});
 document.getElementById('btn-moves').addEventListener('click', toggleMoveList);
 document.getElementById('btn-sifu-moves')?.addEventListener('click', toggleMoveList);
 document.getElementById('btn-title-moves').addEventListener('click', toggleMoveList);
@@ -1266,7 +1311,7 @@ function animate() {
     gameScene.updateDistrictAtmosphere(cameraX, getCurrentLevel()?.theme?.district || 'city', getCurrentLevel()?.theme);
 
     hud.update(getHudState());
-  } else if (['STORY', 'SKILL_TREE', 'UPGRADES', 'DEFEAT', 'VICTORY'].includes(gameState)) {
+  } else if (['INTRO_COMIC', 'STORY', 'SKILL_TREE', 'UPGRADES', 'DEFEAT', 'VICTORY'].includes(gameState)) {
     stage.update(cameraX, rawDt * 0.5, timeSec);
     gameScene.updateLights(cameraX);
     gameScene.updateDistrictAtmosphere(cameraX, getCurrentLevel()?.theme?.district || 'city', getCurrentLevel()?.theme);

@@ -6,7 +6,7 @@
   <title>TOUGH GUY MIKE - 3D Retro Beat 'Em Up</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -34,77 +34,250 @@
       <div id="stage-banner-sub">NEON ALLEY - FIGHT!</div>
     </div>
 
-    <!-- Main HUD -->
+    <!-- Main Campaign HUD -->
     <div id="hud">
       <div class="hud-top">
-        <!-- Player Status -->
-        <div class="player-panel">
-          <div class="fighter-name-row">
-            <span style="color: var(--neon-cyan);">MIKE (P1) <span id="player-level-badge" class="level-badge">LV 1</span></span>
-            <span id="player-hp-text">150 / 150</span>
-          </div>
-          <div class="bar-frame">
-            <div id="player-hp-bar" class="bar-fill"></div>
-          </div>
-          <div class="xp-row">
-            <span>XP</span>
-            <div class="xp-frame">
-              <div id="player-xp-bar"></div>
+        <!-- Top-Left: Hex Portrait, Angled Vitals & Move Callout Ribbon -->
+        <div class="hud-player-cluster">
+          <div class="hud-player-row">
+            <div id="player-portrait-hex" class="hud-portrait-hex" aria-hidden="true">
+              <div class="hud-portrait-inner">
+                <svg viewBox="0 0 88 88" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="mikeBgGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#2c3e82" />
+                      <stop offset="55%" stop-color="#191f4a" />
+                      <stop offset="100%" stop-color="#110e2d" />
+                    </linearGradient>
+                    <linearGradient id="mikeJacketGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#e82e3f" />
+                      <stop offset="100%" stop-color="#9e1222" />
+                    </linearGradient>
+                    <linearGradient id="mikeSkinGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#f2ba91" />
+                      <stop offset="100%" stop-color="#d49065" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="88" height="88" fill="url(#mikeBgGrad)" />
+                  <circle cx="44" cy="40" r="30" fill="#00f5ff" opacity="0.14" />
+                  <!-- Shoulders / Red Tracksuit Collar with White Piping -->
+                  <path d="M8 88 L15 68 Q26 60 44 60 Q62 60 73 68 L80 88 Z" fill="url(#mikeJacketGrad)" stroke="#0d0a1a" stroke-width="2.6" />
+                  <path d="M22 65 L35 88 M66 65 L53 88" stroke="#f5f8ff" stroke-width="3.2" stroke-linecap="round" />
+                  <path d="M31 60 L44 76 L57 60" fill="#18122b" stroke="#0d0a1a" stroke-width="2" />
+                  <path d="M31 60 L44 74 L57 60" fill="none" stroke="#f5f8ff" stroke-width="2.6" stroke-linejoin="round" />
+                  <!-- Neck -->
+                  <rect x="35" y="51" width="18" height="16" rx="4" fill="#c98056" stroke="#0d0a1a" stroke-width="2" />
+                  <!-- Ears -->
+                  <rect x="19" y="34" width="8" height="12" rx="3" fill="#d9966b" stroke="#0d0a1a" stroke-width="2" />
+                  <rect x="61" y="34" width="8" height="12" rx="3" fill="#d9966b" stroke="#0d0a1a" stroke-width="2" />
+                  <!-- Head -->
+                  <path d="M24 27 Q24 18 44 18 Q64 18 64 27 L63 45 Q61 59 44 59 Q27 59 25 45 Z" fill="url(#mikeSkinGrad)" stroke="#0d0a1a" stroke-width="2.6" />
+                  <!-- Beard & Jaw -->
+                  <path d="M25 41 L28 48 Q34 55 44 55 Q54 55 60 48 L63 41 L62 49 Q57 59 44 59 Q31 59 26 49 Z" fill="#1f161b" />
+                  <path d="M33 48 Q44 45 55 48 L53 53 Q44 56 35 53 Z" fill="#2a1d24" />
+                  <!-- Smirk -->
+                  <path d="M37 50 Q45 52 51 49" fill="none" stroke="#f5ebe1" stroke-width="2.2" stroke-linecap="round" />
+                  <!-- Hair (Spiky Swept) -->
+                  <path d="M22 35 L20 22 L28 24 L26 14 L38 19 L43 10 L51 17 L61 12 L59 21 L68 19 L65 34 Q61 25 53 23 Q44 21 34 23 Q26 26 22 35 Z" fill="#1d141a" stroke="#0d0a1a" stroke-width="2.2" stroke-linejoin="round" />
+                  <path d="M34 19 L43 13 L48 18" fill="none" stroke="#473a4c" stroke-width="1.8" stroke-linecap="round" />
+                  <!-- Sunglasses -->
+                  <path d="M23 31 L65 31 L64 36 L60 42 L48 42 L44 36 L40 42 L28 42 L24 36 Z" fill="#0d0d14" stroke="#050508" stroke-width="1.8" stroke-linejoin="round" />
+                  <path d="M27 33 L35 33 L30 40 L26 40 Z" fill="#ffffff" opacity="0.65" />
+                  <path d="M48 33 L56 33 L51 40 L47 40 Z" fill="#00f5ff" opacity="0.45" />
+                  <!-- Eyebrows -->
+                  <path d="M27 28 L39 30 M61 28 L49 30" stroke="#181217" stroke-width="3" stroke-linecap="round" />
+                </svg>
+              </div>
             </div>
-            <span id="player-xp-text">0/220</span>
-          </div>
-          <div class="chi-row">
-            <span>CHI</span>
-            <div class="chi-frame">
-              <div id="player-chi-bar"></div>
+
+            <div class="hud-vitals-stack">
+              <div class="hud-identity-row">
+                <span class="hud-p1-tag">P1</span>
+                <span class="hud-fighter-name">MIKE</span>
+                <span id="player-rank-badge" class="hud-rank-badge">
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                  </svg>
+                  <span id="player-rank-text">ROOKIE</span>
+                </span>
+                <span id="player-level-badge" class="hud-level-badge">LVL 1</span>
+              </div>
+
+              <!-- Angled HP Bar -->
+              <div id="player-hp-row" class="hud-hp-row">
+                <div class="hud-hp-frame">
+                  <div class="hud-bar-inner">
+                    <div id="player-hp-bar" class="hud-hp-fill"></div>
+                  </div>
+                  <div class="hud-hp-overlay">
+                    <span class="hud-hp-badge">
+                      <span class="hud-hp-plus">+</span>HP
+                    </span>
+                    <span id="player-hp-text" class="hud-hp-text">150 / 150</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Slimmer Angled CHI Bar -->
+              <div class="hud-chi-row">
+                <div class="hud-chi-frame">
+                  <div class="hud-bar-inner">
+                    <div id="player-chi-bar" class="hud-chi-fill"></div>
+                  </div>
+                  <div class="hud-chi-overlay">
+                    <span class="hud-chi-label">CHI</span>
+                    <span id="player-chi-text" class="hud-chi-text">0 / 100</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Angled Rage Bar (clickable) -->
+              <div id="player-rage-row" class="hud-rage-row is-empty">
+                <button id="btn-rage-activate" type="button" class="hud-rage-trigger" title="Activate Rage Ability [X]">
+                  <span class="hud-rage-bolt" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor">
+                      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+                    </svg>
+                  </span>
+                  <span class="hud-rage-label">RAGE</span>
+                </button>
+                <div class="hud-rage-frame">
+                  <div class="hud-bar-inner">
+                    <div id="player-rage-bar" class="hud-rage-fill"></div>
+                  </div>
+                  <span id="player-rage-text" class="hud-rage-pct">0%</span>
+                </div>
+                <span id="player-rage-status" class="hud-rage-status">[X]</span>
+              </div>
             </div>
-            <span id="player-chi-text">0</span>
           </div>
-          <div id="skill-badges" class="skill-badges"></div>
+
+          <!-- Move Callout Ribbon (dynamic, auto-fades after inactivity) -->
+          <div id="move-callout-pill" class="hud-move-pill">
+            <div id="move-callout-icon" class="hud-move-icon" aria-hidden="true"></div>
+            <div class="hud-move-ribbon">
+              <span id="move-callout"></span>
+            </div>
+          </div>
         </div>
 
-        <!-- Level, Zone & Score Center -->
-        <div class="hud-center">
-          <div id="level-label">LVL 1 · NEON ALLEY</div>
-          <div id="zone-label">ZONE 1 / 3</div>
-          <div id="score-label">SCORE: 000000</div>
-          <div class="hud-buttons">
-            <button id="btn-open-skills" class="retro-mini-btn">SKILLS (T)</button>
-            <button id="btn-open-upgrades" class="retro-mini-btn">UPGRADES (B)</button>
-            <button id="btn-moves" class="retro-mini-btn">MOVES</button>
-            <button id="btn-hitbox" class="retro-mini-btn">HB: OFF</button>
-            <button id="btn-crt" class="retro-mini-btn">CRT: ON</button>
-            <button id="btn-mute" class="retro-mini-btn">SFX: ON</button>
+        <!-- Top-Center: Stage Banner, XP Progress Plate & Compact Utility Strip -->
+        <div class="hud-center hud-stage-center">
+          <div class="hud-stage-plate">
+            <div id="level-label" class="hud-stage-title">STAGE 1 &middot; NEON ALLEY</div>
+            <div class="hud-stage-meta">
+              <span id="zone-label" class="hud-zone-text">ZONE 1 / 3</span>
+              <span id="zone-pips" class="hud-zone-pips" aria-hidden="true"></span>
+              <span class="hud-meta-sep" aria-hidden="true">|</span>
+              <span id="score-label" class="hud-score-text">SCORE 000000</span>
+            </div>
+          </div>
+
+          <div class="hud-xp-plate">
+            <div class="hud-xp-head">
+              <span class="hud-xp-title">LEVEL PROGRESS</span>
+              <span class="hud-xp-right">
+                <span id="player-xp-text" class="hud-xp-text">0 / 220 XP</span>
+                <svg class="hud-xp-shield" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2l8 3v6c0 5-3.4 9.5-8 11-4.6-1.5-8-6-8-11V5l8-3z" />
+                </svg>
+              </span>
+            </div>
+            <div class="hud-xp-bar-row">
+              <div class="hud-xp-frame">
+                <div class="hud-bar-inner">
+                  <div id="player-xp-bar" class="hud-xp-fill"></div>
+                </div>
+              </div>
+              <span id="player-xp-pct" class="hud-xp-pct">0%</span>
+            </div>
+          </div>
+
+          <div class="hud-buttons hud-util-strip">
+            <button id="btn-open-skills" type="button" class="retro-mini-btn hud-util-btn">SKILLS (T)</button>
+            <button id="btn-open-upgrades" type="button" class="retro-mini-btn hud-util-btn">UPGRADES (B)</button>
+            <button id="btn-moves" type="button" class="retro-mini-btn hud-util-btn">MOVES</button>
+            <button id="btn-hitbox" type="button" class="retro-mini-btn hud-util-btn">HB: OFF</button>
+            <button id="btn-crt" type="button" class="retro-mini-btn hud-util-btn">CRT: ON</button>
+            <button id="btn-mute" type="button" class="retro-mini-btn hud-util-btn">SFX: ON</button>
           </div>
         </div>
 
-        <!-- Active Target / Boss Status -->
-        <div id="enemy-panel" class="enemy-panel">
-          <div class="fighter-name-row">
-            <span id="enemy-name-text" style="color: var(--neon-pink);">BRAWLER</span>
-            <span id="enemy-hp-text">48 / 48</span>
+        <!-- Top-Right: Active Target Panel & Comic GO! >>> Banner -->
+        <div class="hud-right-cluster">
+          <div id="enemy-panel" class="enemy-panel hud-enemy-panel">
+            <div class="hud-enemy-head">
+              <span id="enemy-name-text" class="hud-enemy-name">BRAWLER</span>
+              <span id="enemy-hp-text" class="hud-enemy-hp-text">48 / 48</span>
+            </div>
+            <div class="hud-enemy-bar-frame">
+              <div class="hud-bar-inner">
+                <div id="enemy-hp-bar" class="hud-enemy-hp-fill"></div>
+              </div>
+            </div>
           </div>
-          <div class="bar-frame">
-            <div id="enemy-hp-bar" class="bar-fill"></div>
+
+          <div id="go-banner" class="hud-go-banner">
+            <span class="hud-go-text">GO!</span>
+            <span class="hud-go-arrows" aria-hidden="true">
+              <svg viewBox="0 0 60 36" width="52" height="32">
+                <path class="go-chev go-chev-1" d="M4 5 L18 18 L4 31 L11 31 L25 18 L11 5 Z" />
+                <path class="go-chev go-chev-2" d="M21 5 L35 18 L21 31 L28 31 L42 18 L28 5 Z" />
+                <path class="go-chev go-chev-3" d="M38 5 L52 18 L38 31 L45 31 L59 18 L45 5 Z" />
+              </svg>
+            </span>
           </div>
         </div>
       </div>
 
-      <!-- Combo Counter -->
-      <div id="combo-box">
-        <div id="combo-count">3 HIT!</div>
-        <div id="combo-rank">RANK B</div>
+      <!-- Mid-Left: Comic Pop Combo Counter -->
+      <div id="combo-box" class="hud-combo-box">
+        <div class="hud-combo-burst" aria-hidden="true"></div>
+        <div id="combo-count" class="hud-combo-count">3 HITS!</div>
+        <div id="combo-rank" class="hud-combo-rank">RANK B</div>
       </div>
 
-      <!-- Advance Arrow -->
-      <div id="go-banner">GO! &raquo;</div>
+      <!-- Bottom Dock: Active Ability Hotbar & Controls Strip -->
+      <div class="hud-bottom hud-bottom-dock">
+        <div id="hud-hotbar" class="hud-hotbar" aria-label="Active abilities">
+          <button id="hud-slot-attack" type="button" class="hud-slot hud-slot-primary" title="Quick Jab (LMB) / Kick (RMB) / Swipe for Heavy">
+            <span class="hud-slot-key">LMB/RMB</span>
+            <span class="hud-slot-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+                <path d="M6 10V7a1 1 0 0 1 2 0v3h1V6a1 1 0 0 1 2 0v4h1V6.5a1 1 0 0 1 2 0V10h1V8a1 1 0 0 1 2 0v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5v-2a2 2 0 0 1 1-2z" />
+              </svg>
+            </span>
+            <span class="hud-slot-label">STRIKE</span>
+          </button>
 
-      <!-- Bottom Move Callout & Controls Hint -->
-      <div class="hud-bottom">
-        <div id="move-callout"></div>
-        <div class="quick-controls-hint">
-          LMB/RMB: CLICK/SWIPE &nbsp;|&nbsp; MMB/L/C: BLOCK &nbsp;|&nbsp; WASD: MOVE &nbsp;|&nbsp; SHIFT: SPRINT &nbsp;|&nbsp; SPACE: JUMP<br />
-          F: SHOVE/THROW &nbsp;|&nbsp; H: CHI WAVE &nbsp;|&nbsp; G: RISING DRAGON &nbsp;|&nbsp; V: EARTHSHAKER &nbsp;|&nbsp; Q/E: EX &nbsp;|&nbsp; T: MOVE TREE &nbsp;|&nbsp; B/TAB: UPGRADES
+          <div id="hud-skill-slots" class="hud-skill-slots"></div>
+
+          <button id="btn-hotbar-rage" type="button" class="hud-slot hud-slot-rage is-empty" title="Activate Rage: Aggression [X]">
+            <span id="hotbar-rage-fill" class="hud-slot-charge-fill"></span>
+            <span class="hud-slot-key">X</span>
+            <span class="hud-slot-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                <path d="M12 2c1 4-1 5 1 8 1-1 2-3 2-5 3 3 4 6 4 9a7 7 0 1 1-14 0c0-3 2-6 4-8 0 2 1 3 2 3-1-3 0-5 1-7z" />
+              </svg>
+            </span>
+            <span class="hud-slot-label">RAGE</span>
+            <span id="hotbar-rage-pct" class="hud-slot-sub">0%</span>
+          </button>
+        </div>
+
+        <div class="quick-controls-hint hud-controls-bar">
+          <span class="hud-ctrl-lead">CONTROLS:</span>
+          <span class="hud-ctrl-item"><kbd>WASD</kbd> MOVE</span>
+          <span class="hud-ctrl-sep">|</span>
+          <span class="hud-ctrl-item"><kbd>SHIFT</kbd> SPRINT</span>
+          <span class="hud-ctrl-sep">|</span>
+          <span class="hud-ctrl-item"><kbd>SPACE</kbd> JUMP</span>
+          <span class="hud-ctrl-sep">|</span>
+          <span class="hud-ctrl-item"><kbd>MMB/L/C</kbd> BLOCK</span>
+          <span class="hud-ctrl-sep">|</span>
+          <span class="hud-ctrl-item"><kbd>T</kbd> SKILLS</span>
+          <span class="hud-ctrl-sep">|</span>
+          <span class="hud-ctrl-item"><kbd>B/TAB</kbd> UPGRADES</span>
         </div>
       </div>
     </div>
@@ -183,9 +356,16 @@
           <div class="bar-frame sifu-hp-frame">
             <div id="sifu-hp-bar" class="bar-fill"></div>
           </div>
+          <div id="sifu-rage-row" class="sifu-rage-row is-empty">
+            <span id="sifu-rage-ability-name" class="rage-ability-chip">RAGE · AGGRESSION</span>
+            <div class="rage-frame">
+              <div id="sifu-rage-bar"></div>
+            </div>
+            <span id="sifu-rage-text">0%</span>
+          </div>
         </div>
         <div class="quick-controls-hint">
-          WASD: MOVE &nbsp;&middot;&nbsp; SHIFT: SPRINT &nbsp;&middot;&nbsp; LMB (SPAM): ATTACK COMBO &nbsp;&middot;&nbsp; RMB: BLOCK / PARRY &nbsp;&middot;&nbsp; SPACE: DODGE &nbsp;&middot;&nbsp; MMB: THROW AIM &nbsp;&middot;&nbsp; F: FINISHER &nbsp;&middot;&nbsp; E: WEAPON
+          WASD: MOVE &nbsp;&middot;&nbsp; SHIFT: SPRINT &nbsp;&middot;&nbsp; LMB: COMBO &nbsp;&middot;&nbsp; RMB: BLOCK/PARRY &nbsp;&middot;&nbsp; SPACE: DODGE &nbsp;&middot;&nbsp; X: RAGE (AGGRESSION) &nbsp;&middot;&nbsp; MMB: THROW &nbsp;&middot;&nbsp; F: FINISHER &nbsp;&middot;&nbsp; E: WEAPON
         </div>
       </div>
     </div>
@@ -204,6 +384,7 @@
         <button class="t-btn" data-action="Space" style="border-color:#38ff7a;">JUMP</button>
         <button class="t-btn" data-action="KeyU" style="border-color:#38ff7a;">UPPER</button>
         <button class="t-btn" data-action="KeyR" style="border-color:#ff2a85;">ROLL-K</button>
+        <button class="t-btn" data-action="KeyX" style="border-color:#ff3b20;">RAGE</button>
         <button class="t-btn" data-hold="KeyL" style="border-color:#e5e9ff;">BLOCK</button>
       </div>
     </div>
@@ -235,6 +416,27 @@
       <div class="title-mode-hint">
         CAMPAIGN: 2.5D SIDESCROLLER STORY &nbsp;&bull;&nbsp; SIFU ARENA: CLOSE-UP 3RD-PERSON OPEN FIELD MARTIAL ARTS
       </div>
+    </div>
+
+    <!-- Cinematic Intro Comic Book Sequence -->
+    <div id="intro-comic-overlay" class="overlay-screen intro-comic-overlay hidden">
+      <div class="intro-comic-burst" aria-hidden="true"></div>
+      <div class="intro-comic-vignette" aria-hidden="true"></div>
+      <div class="intro-comic-topbar">
+        <div class="intro-comic-masthead">
+          <span class="intro-issue-badge">ISSUE #01</span>
+          <div class="intro-comic-kicker">TOUGH GUY MIKE &middot; THE DONUT HEIST</div>
+        </div>
+        <div class="intro-comic-actions">
+          <span id="intro-comic-page-label" class="intro-page-pill">PAGE 1 / 3</span>
+          <button id="btn-skip-intro" type="button" class="retro-mini-btn intro-skip-btn">SKIP [SPACE / ESC]</button>
+        </div>
+      </div>
+      <div id="intro-comic-stage" class="intro-comic-stage" aria-live="polite"></div>
+      <div id="intro-comic-caption" class="intro-comic-caption">
+        <span id="intro-comic-caption-text"></span>
+      </div>
+      <div id="intro-comic-progress" class="intro-comic-progress"></div>
     </div>
 
     <!-- Story Briefing / Outro Overlay -->
@@ -366,7 +568,6 @@
       </div>
       <div>
         <button id="btn-retry-level" class="arcade-btn">RETRY LEVEL</button>
-        <button id="btn-restart-campaign" class="arcade-btn secondary">NEW CAMPAIGN</button>
       </div>
     </div>
 
