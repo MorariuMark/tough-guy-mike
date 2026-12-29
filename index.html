@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOUGH GUY MIKE - 3D Retro Beat 'Em Up</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Three.js Retro Pixelated Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Visual Swipe Slash Trail Canvas -->
+    <canvas id="swipe-canvas"></canvas>
+
+    <!-- CRT Scanline Overlay -->
+    <div id="crt-overlay"></div>
+
+    <!-- Floating World-Space Callouts -->
+    <div id="floating-layer"></div>
+
+    <!-- Hazard Edge Warning Badges -->
+    <div id="hazard-layer"></div>
+
+    <!-- Brief Screen Impact Flash -->
+    <div id="screen-flash"></div>
+
+    <!-- Shared Stage / Wave Banner (visible in both Campaign and Sifu modes) -->
+    <div id="stage-banner">
+      <div id="stage-banner-title">LEVEL 1 - ZONE 1</div>
+      <div id="stage-banner-sub">NEON ALLEY - FIGHT!</div>
+    </div>
+
+    <!-- Main HUD -->
+    <div id="hud">
+      <div class="hud-top">
+        <!-- Player Status -->
+        <div class="player-panel">
+          <div class="fighter-name-row">
+            <span style="color: var(--neon-cyan);">MIKE (P1) <span id="player-level-badge" class="level-badge">LV 1</span></span>
+            <span id="player-hp-text">150 / 150</span>
+          </div>
+          <div class="bar-frame">
+            <div id="player-hp-bar" class="bar-fill"></div>
+          </div>
+          <div class="xp-row">
+            <span>XP</span>
+            <div class="xp-frame">
+              <div id="player-xp-bar"></div>
+            </div>
+            <span id="player-xp-text">0/220</span>
+          </div>
+          <div class="chi-row">
+            <span>CHI</span>
+            <div class="chi-frame">
+              <div id="player-chi-bar"></div>
+            </div>
+            <span id="player-chi-text">0</span>
+          </div>
+          <div id="skill-badges" class="skill-badges"></div>
+        </div>
+
+        <!-- Level, Zone & Score Center -->
+        <div class="hud-center">
+          <div id="level-label">LVL 1 · NEON ALLEY</div>
+          <div id="zone-label">ZONE 1 / 3</div>
+          <div id="score-label">SCORE: 000000</div>
+          <div class="hud-buttons">
+            <button id="btn-open-skills" class="retro-mini-btn">SKILLS (T)</button>
+            <button id="btn-open-upgrades" class="retro-mini-btn">UPGRADES (B)</button>
+            <button id="btn-moves" class="retro-mini-btn">MOVES</button>
+            <button id="btn-hitbox" class="retro-mini-btn">HB: OFF</button>
+            <button id="btn-crt" class="retro-mini-btn">CRT: ON</button>
+            <button id="btn-mute" class="retro-mini-btn">SFX: ON</button>
+          </div>
+        </div>
+
+        <!-- Active Target / Boss Status -->
+        <div id="enemy-panel" class="enemy-panel">
+          <div class="fighter-name-row">
+            <span id="enemy-name-text" style="color: var(--neon-pink);">BRAWLER</span>
+            <span id="enemy-hp-text">48 / 48</span>
+          </div>
+          <div class="bar-frame">
+            <div id="enemy-hp-bar" class="bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Combo Counter -->
+      <div id="combo-box">
+        <div id="combo-count">3 HIT!</div>
+        <div id="combo-rank">RANK B</div>
+      </div>
+
+      <!-- Advance Arrow -->
+      <div id="go-banner">GO! &raquo;</div>
+
+      <!-- Bottom Move Callout & Controls Hint -->
+      <div class="hud-bottom">
+        <div id="move-callout"></div>
+        <div class="quick-controls-hint">
+          LMB/RMB: CLICK/SWIPE &nbsp;|&nbsp; MMB/L/C: BLOCK &nbsp;|&nbsp; WASD: MOVE &nbsp;|&nbsp; SHIFT: SPRINT &nbsp;|&nbsp; SPACE: JUMP<br />
+          F: SHOVE/THROW &nbsp;|&nbsp; H: CHI WAVE &nbsp;|&nbsp; G: RISING DRAGON &nbsp;|&nbsp; V: EARTHSHAKER &nbsp;|&nbsp; Q/E: EX &nbsp;|&nbsp; T: MOVE TREE &nbsp;|&nbsp; B/TAB: UPGRADES
+        </div>
+      </div>
+    </div>
+
+    <!-- Sifu 3rd-Person Combat Mode HUD -->
+    <div id="sifu-hud" class="hidden">
+      <div class="sifu-hud-top">
+        <!-- Talisman & Aging Panel -->
+        <div class="sifu-age-panel">
+          <div class="sifu-age-row">
+            <span id="sifu-age-val" class="sifu-age-val">AGE 20</span>
+            <span id="sifu-death-val" class="sifu-death-val">DEATHS: 0</span>
+          </div>
+          <div class="sifu-talisman-row">
+            <div id="sifu-talisman-coins" class="sifu-talisman-coins"></div>
+            <span id="sifu-dmg-mult" class="sifu-dmg-mult">DMG 100%</span>
+          </div>
+          <div id="sifu-lock-hint" class="sifu-lock-hint">CLICK ARENA FOR MOUSE LOOK</div>
+        </div>
+
+        <!-- Wave & Score Center -->
+        <div class="hud-center sifu-center">
+          <div id="sifu-wave-label">WAVE 1 / 5</div>
+          <div id="sifu-enemies-left">FOES REMAINING: 3</div>
+          <div id="sifu-score-label">SCORE: 000000</div>
+          <div class="hud-buttons">
+            <button id="btn-sifu-moves" class="retro-mini-btn">MOVES</button>
+            <button id="btn-sifu-hitbox" class="retro-mini-btn">HB: OFF</button>
+            <button id="btn-sifu-exit" class="retro-mini-btn" style="border-color: var(--neon-pink);">TITLE</button>
+          </div>
+        </div>
+
+        <!-- Target Enemy HP & Structure -->
+        <div id="sifu-target-panel" class="sifu-target-panel">
+          <div class="fighter-name-row">
+            <span id="sifu-target-name" style="color: #ff9f1c;">DISCIPLE</span>
+            <span id="sifu-target-badge" class="sifu-target-badge">TARGET</span>
+          </div>
+          <div class="bar-frame">
+            <div id="sifu-target-hp-bar" class="bar-fill"></div>
+          </div>
+          <div class="sifu-struct-mini-row">
+            <span>STRUCTURE</span>
+            <div class="sifu-struct-mini-frame">
+              <div id="sifu-target-struct-bar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Context Prompt ([F] Takedown / [E] Weapon) & Rear Threat -->
+      <div id="sifu-action-prompt" class="sifu-action-prompt hidden">[F] TAKEDOWN</div>
+      <div id="sifu-rear-threat" class="sifu-rear-threat hidden">▲ ATTACK BEHIND! [RMB BLOCK / SPACE DODGE] ▲</div>
+
+      <!-- Throwing Crosshair Reticle (MMB Scroll Button) -->
+      <div id="sifu-crosshair" class="sifu-crosshair hidden">
+        <div class="sifu-crosshair-ring">
+          <span class="ch-tick ch-top"></span>
+          <span class="ch-tick ch-bottom"></span>
+          <span class="ch-tick ch-left"></span>
+          <span class="ch-tick ch-right"></span>
+          <span class="ch-dot"></span>
+        </div>
+        <div id="sifu-crosshair-label" class="sifu-crosshair-label">[LMB] THROW STONE · [RMB] CANCEL</div>
+      </div>
+
+      <!-- Bottom Sifu Player Bars (HP & Weapon) -->
+      <div class="sifu-hud-bottom">
+        <div id="sifu-move-callout" class="sifu-move-callout"></div>
+        <div class="sifu-player-bars">
+          <div class="sifu-bar-meta">
+            <span style="color: var(--neon-green);">MIKE · HEALTH</span>
+            <span id="sifu-weapon-chip" class="sifu-weapon-chip hidden">BO STAFF (14)</span>
+            <span id="sifu-hp-text">160 / 160</span>
+          </div>
+          <div class="bar-frame sifu-hp-frame">
+            <div id="sifu-hp-bar" class="bar-fill"></div>
+          </div>
+        </div>
+        <div class="quick-controls-hint">
+          WASD: MOVE &nbsp;&middot;&nbsp; SHIFT: SPRINT &nbsp;&middot;&nbsp; LMB (SPAM): ATTACK COMBO &nbsp;&middot;&nbsp; RMB: BLOCK / PARRY &nbsp;&middot;&nbsp; SPACE: DODGE &nbsp;&middot;&nbsp; MMB: THROW AIM &nbsp;&middot;&nbsp; F: FINISHER &nbsp;&middot;&nbsp; E: WEAPON
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls">
+      <div class="touch-dpad">
+        <button class="t-btn dpad-btn dpad-up" data-key="KeyW">▲</button>
+        <button class="t-btn dpad-btn dpad-down" data-key="KeyS">▼</button>
+        <button class="t-btn dpad-btn dpad-left" data-key="KeyA">◀</button>
+        <button class="t-btn dpad-btn dpad-right" data-key="KeyD">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button class="t-btn" data-action="KeyJ" style="border-color:#00f5ff;">PUNCH</button>
+        <button class="t-btn" data-action="KeyK" style="border-color:#ffbe0b;">KICK</button>
+        <button class="t-btn" data-action="Space" style="border-color:#38ff7a;">JUMP</button>
+        <button class="t-btn" data-action="KeyU" style="border-color:#38ff7a;">UPPER</button>
+        <button class="t-btn" data-action="KeyR" style="border-color:#ff2a85;">ROLL-K</button>
+        <button class="t-btn" data-hold="KeyL" style="border-color:#e5e9ff;">BLOCK</button>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="overlay-screen">
+      <h1 class="game-title">TOUGH GUY MIKE</h1>
+      <div class="game-subtitle">9-LEVEL 3D RETRO STORY BEAT 'EM UP</div>
+      <div class="title-tagline">DEFEAT THE CRIMSON SYNDICATE &bull; RECLAIM COACH'S BELT</div>
+      <div>
+        <button id="btn-start" class="arcade-btn">START CAMPAIGN</button>
+        <button id="btn-start-sifu" class="arcade-btn sifu-btn">SIFU ARENA (3RD PERSON)</button>
+        <button id="btn-title-moves" class="arcade-btn secondary">MOVE LIST</button>
+      </div>
+      <div id="title-stage-select" class="title-stage-select">
+        <span class="stage-select-label">START FROM ANY STAGE</span>
+        <div class="stage-select-grid">
+          <button type="button" class="stage-pill-btn" data-start-level="0">1 &middot; NEON ALLEY</button>
+          <button type="button" class="stage-pill-btn" data-start-level="1">2 &middot; MIDNIGHT TRANSIT</button>
+          <button type="button" class="stage-pill-btn" data-start-level="2">3 &middot; IRON PIER</button>
+          <button type="button" class="stage-pill-btn" data-start-level="3">4 &middot; HIGH VOLTAGE</button>
+          <button type="button" class="stage-pill-btn" data-start-level="4">5 &middot; PENTHOUSE</button>
+          <button type="button" class="stage-pill-btn" data-start-level="5">6 &middot; RUST ROW</button>
+          <button type="button" class="stage-pill-btn" data-start-level="6">7 &middot; IRON DEPOT</button>
+          <button type="button" class="stage-pill-btn" data-start-level="7">8 &middot; THE SEWER</button>
+          <button type="button" class="stage-pill-btn featured" data-start-level="8">9 &middot; IRONLINE TUNNEL [NEW]</button>
+        </div>
+      </div>
+      <div class="title-mode-hint">
+        CAMPAIGN: 2.5D SIDESCROLLER STORY &nbsp;&bull;&nbsp; SIFU ARENA: CLOSE-UP 3RD-PERSON OPEN FIELD MARTIAL ARTS
+      </div>
+    </div>
+
+    <!-- Story Briefing / Outro Overlay -->
+    <div id="story-modal" class="overlay-screen hidden">
+      <div class="story-card">
+        <div id="story-kicker" class="story-kicker">LEVEL 1 OF 9</div>
+        <h2 id="story-title" class="story-title">NEON ALLEY</h2>
+        <div id="story-subtitle" class="story-subtitle">Backstreet Ambush</div>
+        <div class="story-dialogue-box">
+          <div id="story-speaker" class="story-speaker">MIKE</div>
+          <div id="story-text" class="story-text"></div>
+        </div>
+        <div style="text-align:center; margin-top: 20px;">
+          <button id="btn-story-continue" class="arcade-btn">FIGHT!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stylized 4-Quadrant Radial Fighter Move Tree -->
+    <div id="skilltree-modal" class="overlay-screen hidden">
+      <div class="radial-tree-card">
+        <div class="radial-chrome-header">
+          <div class="chrome-left">
+            <div class="mike-portrait-mini" aria-hidden="true">M</div>
+            <div id="skilltree-level-rank" class="chrome-rank">LV 1 | RANK: ROOKIE</div>
+          </div>
+          <div class="chrome-title-plate">
+            <span class="chrome-title-glow">FIGHTER MOVE TREE</span>
+          </div>
+          <div class="chrome-right">
+            <span class="sp-label">POINTS TO SPEND</span>
+            <span id="skilltree-sp-value" class="sp-value">00</span>
+          </div>
+        </div>
+
+        <div id="radial-tree-stage" class="radial-tree-stage">
+          <div class="quad-glow glow-top"></div>
+          <div class="quad-glow glow-right"></div>
+          <div class="quad-glow glow-left"></div>
+          <div class="quad-glow glow-bottom"></div>
+
+          <svg id="skilltree-lines" class="radial-lines" viewBox="0 0 1000 600" preserveAspectRatio="none"></svg>
+
+          <div class="quad-label quad-label-top">SPECIALS / CHI</div>
+          <div class="quad-label quad-label-right">STRIKES / COMBOS</div>
+          <div class="quad-label quad-label-left">DEFENSE / PARRIES</div>
+          <div class="quad-label quad-label-bottom">GRAPPLES / FINISHERS</div>
+
+          <div id="skilltree-center-hub" class="radial-center-hub">
+            <div class="hub-aura"></div>
+            <div class="hub-emblem">
+              <svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6 10V7a1 1 0 0 1 2 0v3h1V6a1 1 0 0 1 2 0v4h1V6.5a1 1 0 0 1 2 0V10h1V8a1 1 0 0 1 2 0v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5v-2a2 2 0 0 1 1-2z"/>
+              </svg>
+            </div>
+            <div class="hub-caption">FIGHTING SPIRIT</div>
+            <div class="hub-sub">MIKE (P1)</div>
+          </div>
+
+          <div id="skilltree-nodes" class="radial-nodes-layer"></div>
+        </div>
+
+        <div class="radial-chrome-footer">
+          <div class="detail-icon-slot" id="detail-node-icon"></div>
+          <div class="detail-info">
+            <div class="detail-title-row">
+              <span id="detail-node-name" class="detail-node-name">SELECT A SKILL</span>
+              <span id="detail-node-badge" class="detail-badge">PASSIVE</span>
+              <span id="detail-node-status" class="detail-status"></span>
+            </div>
+            <div id="detail-node-desc" class="detail-desc">Click any skill node around Mike to inspect its technique and requirements.</div>
+          </div>
+          <div class="detail-actions">
+            <button id="btn-learn-skill" class="arcade-btn skill-btn" disabled>UNLOCK SKILL</button>
+            <div class="detail-sub-actions">
+              <button id="btn-tree-upgrades" class="arcade-btn secondary skill-btn mini">UPGRADES (B)</button>
+              <button id="btn-proceed-level" class="arcade-btn skill-btn mini proceed-alt">RESUME</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Separate Simple Character Upgrades Menu (Rectangles & Upgrade Points) -->
+    <div id="upgrades-modal" class="overlay-screen hidden">
+      <div class="upgrades-card">
+        <div class="upgrades-header">
+          <div>
+            <div class="upgrades-kicker">LINEAR STAT BOOSTS</div>
+            <h2 class="upgrades-title">CHARACTER UPGRADES</h2>
+          </div>
+          <div class="upgrades-up-box">
+            <span class="sp-label">UPGRADE POINTS</span>
+            <span id="upgrades-up-value" class="sp-value">0 UP</span>
+          </div>
+        </div>
+
+        <div id="upgrades-list" class="upgrades-list"></div>
+
+        <div class="upgrades-footer">
+          <button id="btn-upgrades-skills" class="arcade-btn secondary skill-btn">MOVE TREE (T)</button>
+          <button id="btn-upgrades-close" class="arcade-btn skill-btn">RESUME</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Defeat Screen -->
+    <div id="end-screen" class="overlay-screen hidden">
+      <h1 id="end-title" class="game-title" style="color: var(--neon-pink);">K.O. - DEFEATED</h1>
+      <div id="end-subtitle" class="game-subtitle">THE SYNDICATE GOT THE BEST OF YOU...</div>
+      <div id="defeat-xp-banner" class="defeat-xp-banner"></div>
+      <div class="stats-card">
+        <div class="stat-line"><span>SCORE</span><span id="stat-score" class="stat-val">0</span></div>
+        <div class="stat-line"><span>LEVEL REACHED</span><span id="stat-level" class="stat-val">1 / 9</span></div>
+        <div class="stat-line"><span>FIGHTER LEVEL</span><span id="stat-fighter-lvl" class="stat-val">LV 1</span></div>
+        <div class="stat-line defeat-xp-line">
+          <span>XP PROGRESS</span>
+          <span id="stat-xp-text" class="stat-val">0 / 220</span>
+        </div>
+        <div class="defeat-xp-bar-frame"><div id="stat-xp-bar" class="defeat-xp-bar-fill"></div></div>
+        <div class="stat-line"><span>UNSPENT POINTS</span><span id="stat-points" class="stat-val">0 SP · 0 UP</span></div>
+        <div class="stat-line"><span>SKILLS LEARNED</span><span id="stat-skills" class="stat-val">0 / 21</span></div>
+        <div class="stat-line"><span>UPGRADES</span><span id="stat-upgrades" class="stat-val">0 / 30</span></div>
+        <div class="stat-line"><span>MAX COMBO</span><span id="stat-combo" class="stat-val">0 HITS</span></div>
+      </div>
+      <div class="defeat-progression-actions">
+        <button id="btn-defeat-skills" class="arcade-btn secondary">MOVE TREE (T)</button>
+        <button id="btn-defeat-upgrades" class="arcade-btn sifu-btn">UPGRADES (B)</button>
+      </div>
+      <div>
+        <button id="btn-retry-level" class="arcade-btn">RETRY LEVEL</button>
+        <button id="btn-restart-campaign" class="arcade-btn secondary">NEW CAMPAIGN</button>
+      </div>
+    </div>
+
+    <!-- Campaign Victory Screen -->
+    <div id="victory-screen" class="overlay-screen hidden">
+      <h1 class="game-title" style="color: var(--neon-green);">VICTORY!</h1>
+      <div class="game-subtitle">THE CRIMSON SYNDICATE IS DEFEATED &bull; COACH'S BELT IS HOME!</div>
+      <div class="stats-card">
+        <div class="stat-line"><span>FINAL SCORE</span><span id="vic-score" class="stat-val">0</span></div>
+        <div class="stat-line"><span>LEVELS CLEARED</span><span id="vic-levels" class="stat-val">9 / 9</span></div>
+        <div class="stat-line"><span>FIGHTER LEVEL</span><span id="vic-fighter-lvl" class="stat-val">LV 1</span></div>
+        <div class="stat-line"><span>SKILLS LEARNED</span><span id="vic-skills" class="stat-val">0 / 21</span></div>
+        <div class="stat-line"><span>UPGRADES</span><span id="vic-upgrades" class="stat-val">0 / 30</span></div>
+        <div class="stat-line"><span>MAX COMBO</span><span id="vic-combo" class="stat-val">0 HITS</span></div>
+      </div>
+      <div>
+        <button id="btn-play-again" class="arcade-btn">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <!-- Sifu Mode Victory / Defeat Summary Screen -->
+    <div id="sifu-end-screen" class="overlay-screen hidden">
+      <h1 id="sifu-end-title" class="game-title" style="color: var(--neon-yellow);">OPEN FIELD MASTERED!</h1>
+      <div id="sifu-end-subtitle" class="game-subtitle">SIFU THIRD-PERSON MARTIAL ARTS TRIAL</div>
+      <div class="stats-card">
+        <div class="stat-line"><span>RANK</span><span id="sifu-stat-rank" class="stat-val">S</span></div>
+        <div class="stat-line"><span>FINAL AGE</span><span id="sifu-stat-age" class="stat-val">AGE 20</span></div>
+        <div class="stat-line"><span>WAVES CLEARED</span><span id="sifu-stat-waves" class="stat-val">5 / 5</span></div>
+        <div class="stat-line"><span>SCORE</span><span id="sifu-stat-score" class="stat-val">0</span></div>
+        <div class="stat-line"><span>DEFLECTS</span><span id="sifu-stat-deflects" class="stat-val">0</span></div>
+        <div class="stat-line"><span>AVOIDS</span><span id="sifu-stat-avoids" class="stat-val">0</span></div>
+        <div class="stat-line"><span>TAKEDOWNS</span><span id="sifu-stat-takedowns" class="stat-val">0</span></div>
+      </div>
+      <div>
+        <button id="btn-sifu-retry" class="arcade-btn sifu-btn">PLAY SIFU ARENA AGAIN</button>
+        <button id="btn-sifu-menu" class="arcade-btn secondary">TITLE SCREEN</button>
+      </div>
+    </div>
+
+    <!-- Pause / Move List Modal -->
+    <div id="movelist-modal" class="overlay-screen hidden">
+      <div class="movelist-card">
+        <h2 class="movelist-title">MARTIAL ARTS MOVE LIST &amp; CONTROLS</h2>
+        <div id="movelist-grid" class="movelist-grid"></div>
+        <div id="pause-stage-select" class="pause-stage-select">
+          <span class="stage-select-label">START FROM STAGE</span>
+          <div class="stage-select-grid">
+            <button type="button" class="stage-pill-btn" data-start-level="0">1 &middot; NEON ALLEY</button>
+            <button type="button" class="stage-pill-btn" data-start-level="1">2 &middot; MIDNIGHT TRANSIT</button>
+            <button type="button" class="stage-pill-btn" data-start-level="2">3 &middot; IRON PIER</button>
+            <button type="button" class="stage-pill-btn" data-start-level="3">4 &middot; HIGH VOLTAGE</button>
+            <button type="button" class="stage-pill-btn" data-start-level="4">5 &middot; PENTHOUSE</button>
+            <button type="button" class="stage-pill-btn" data-start-level="5">6 &middot; RUST ROW</button>
+            <button type="button" class="stage-pill-btn" data-start-level="6">7 &middot; IRON DEPOT</button>
+          <button type="button" class="stage-pill-btn" data-start-level="7">8 &middot; THE SEWER</button>
+          <button type="button" class="stage-pill-btn featured" data-start-level="8">9 &middot; IRONLINE TUNNEL [NEW]</button>
+          </div>
+        </div>
+        <div style="text-align:center; margin-top:16px;">
+          <button id="btn-close-moves" class="arcade-btn secondary">RESUME</button>
+          <button id="btn-pause-title" class="arcade-btn">TITLE MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
